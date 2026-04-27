@@ -1,0 +1,14 @@
+{
+  "name": "precise-guests-forecast-db",
+  "version": "1.0.0",
+  "description": "Migrations PostgreSQL per Precise Guests Forecast (node-pg-migrate)",
+  "scripts": {
+    "migrate": "node-pg-migrate up",
+    "migrate:down": "node-pg-migrate down",
+    "migrate:create": "node-pg-migrate create"
+  },
+  "dependencies": {
+    "node-pg-migrate": "^7.7.0",
+    "pg": "^8.11.0"
+  }
+}

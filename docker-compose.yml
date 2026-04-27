@@ -1,0 +1,121 @@
+services:
+
+  # ── Infrastruttura ────────────────────────────────────────────────────────────
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-precise_guests_forecast}
+      POSTGRES_USER: ${POSTGRES_USER:-pcuser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pcpassword}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pcuser} -d ${POSTGRES_DB:-precise_guests_forecast}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  chromadb:
+    image: chromadb/chroma:latest
+    environment:
+      IS_PERSISTENT: "TRUE"
+      PERSIST_DIRECTORY: /chroma/chroma
+      ANONYMIZED_TELEMETRY: "FALSE"
+    volumes:
+      - chroma_data:/chroma/chroma
+    ports:
+      - "8900:8000"
+    restart: unless-stopped
+
+  # ── Migrations DB (job one-shot) ──────────────────────────────────────────────
+
+  db:
+    build: ./db
+    environment:
+      # Costruita dal compose: usa i nomi dei container Docker come host
+      DATABASE_URL: postgres://${POSTGRES_USER:-pcuser}:${POSTGRES_PASSWORD:-pcpassword}@postgres:5432/${POSTGRES_DB:-precise_guests_forecast}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # ── Servizi applicativi ───────────────────────────────────────────────────────
+  # Le variabili applicative (soglie, modelli, TTL, ecc.) vengono caricate da .env
+  # tramite env_file. Le connessioni sono sovrascritte qui con gli indirizzi interni
+  # Docker (nomi dei container), che hanno precedenza sulle voci di .env.
+
+  ingestor:
+    build: ./ingestor
+    env_file: ./ingestor/.env
+    environment:
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "8001:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  detector:
+    build: ./detector
+    env_file: ./detector/.env
+    environment:
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgres://${POSTGRES_USER:-pcuser}:${POSTGRES_PASSWORD:-pcpassword}@postgres:5432/${POSTGRES_DB:-precise_guests_forecast}
+      CHROMA_URL: http://chromadb:8000
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      db:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  api:
+    build: ./api
+    env_file: ./api/.env
+    environment:
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgres://${POSTGRES_USER:-pcuser}:${POSTGRES_PASSWORD:-pcpassword}@postgres:5432/${POSTGRES_DB:-precise_guests_forecast}
+    ports:
+      - "8002:8000"
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      db:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    ports:
+      - "3000:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  chroma_data:

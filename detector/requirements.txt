@@ -1,0 +1,20 @@
+# YOLO per la detection di persone
+ultralytics>=8.2.0
+
+# ReID: estrazione embedding per identificazione cross-camera
+# boxmot include OSNet e altri modelli ReID pronti all'uso
+boxmot>=10.0.0
+
+# Database
+asyncpg>=0.29.0
+chromadb>=0.5.0
+
+# Coda messaggi
+redis[hiredis]>=5.0.4
+
+# Configurazione
+pydantic-settings>=2.2.1
+
+# Elaborazione immagini
+opencv-python-headless>=4.9.0
+numpy>=1.26.0

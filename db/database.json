@@ -1,0 +1,6 @@
+{
+  "migrations-dir": "migrations",
+  "database-url-envar": "DATABASE_URL",
+  "decamelize": true,
+  "migration-file-language": "sql"
+}
